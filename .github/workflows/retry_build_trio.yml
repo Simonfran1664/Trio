@@ -1,0 +1,35 @@
+name: "Retry Build Trio every 2 hours"
+
+# Every 2 hours: if the last "4. Build Trio" run on main failed or was cancelled,
+# start a new one. Once a build succeeds, this workflow disables itself.
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check last Build Trio run and retry if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh run list --workflow build_trio.yml --branch main --limit 1 --json status,conclusion --jq '.[0]')
+          status=$(echo "$latest" | jq -r '.status')
+          conclusion=$(echo "$latest" | jq -r '.conclusion')
+          echo "Latest Build Trio run: status=$status conclusion=$conclusion"
+          if [ "$status" != "completed" ]; then
+            echo "A build is still queued or running. Nothing to do this time."
+          elif [ "$conclusion" = "success" ]; then
+            echo "Last build succeeded. Disabling this retry workflow."
+            gh workflow disable retry_build_trio.yml
+          else
+            echo "Last build did not succeed. Starting a new build."
+            gh workflow run build_trio.yml --ref main
+          fi
