@@ -20,6 +20,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # GitHub sometimes disables Build Trio; switch it back on (does not change its file)
+          gh workflow enable build_trio.yml || true
           latest=$(gh run list --workflow build_trio.yml --branch main --limit 1 --json status,conclusion --jq '.[0]')
           status=$(echo "$latest" | jq -r '.status')
           conclusion=$(echo "$latest" | jq -r '.conclusion')
